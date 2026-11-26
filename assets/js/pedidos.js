@@ -8,7 +8,9 @@
 
   const $ = s => document.querySelector(s);
   const CH = window.Shell.CHANNELS;
-  const WINDOW_MIN = { amipass: 15, rappi: 4, uber: 11.5 };      // plazo de respuesta por canal (min). PedidosYa: llega aceptado (ilustrativo)
+  const RULES = window.Shell.RULES;
+  // Plazo de respuesta por canal (min), desde las reglas comunes de shell.js. PedidosYa: llega aceptado (ilustrativo)
+  const WINDOW_MIN = Object.fromEntries(Object.keys(CH).filter(k => CH[k].respond).map(k => [k, CH[k].respond]));
   const STORE = 'Sanguchería El Roble';
   const PREP_CHOICES = [15, 30, 45, 60, 75, 90];
   const TABS = [
@@ -175,7 +177,13 @@
     canal: { icon: 'package-check', label: 'Repartidor del canal' },
   };
   const fulLabel = o => o.type === 'canal' ? `Repartidor de ${CH[o.ch].name}` : FUL[o.type].label;
-  const STATE_LABEL = { nuevo: 'Nuevo', preparacion: 'En preparación', listo: 'Listo', camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
+  const STATE_LABEL = { nuevo: 'Nuevo', preparacion: 'En preparación', listo: 'Listo', camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado', noretirado: 'No retirado' };
+  // Lo que ve el Cliente final en su app (mismo vocabulario para todos los canales)
+  const customerState = o => ({ nuevo: 'Por confirmar', preparacion: 'En preparación', listo: o.type === 'retiro' ? 'Listo para retiro' : 'En preparación', camino: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado', noretirado: 'No retirado' }[o.state]);
+  const customerNote = o => o.state === 'nuevo' ? 'Ya pagó y está esperando tu respuesta.'
+    : o.state === 'listo' && o.type !== 'retiro' ? 'Ve «En camino» cuando el pedido sale de tu local.'
+    : o.state === 'cancelado' ? `Recibe el motivo. ${RULES.refundText(o.ch)}` : '';
+  const customerBlock = o => `<div class="d-block cf-block"><span class="d-label">Lo que ve el Cliente final${S.multi ? ` en ${o.ch === 'amipass' ? 'la app amiPASS' : CH[o.ch].name}` : ''}</span><p><span class="cf-state">${customerState(o)}</span>${customerNote(o) ? ` <span class="field-help">${customerNote(o)}</span>` : ''}</p></div>`;
   const ost = o => `<span class="ost ost-${o.state}">${STATE_LABEL[o.state]}</span>`;
 
   // Escala común a todos los canales: la barra muestra los últimos 5 minutos; el tono depende de minutos absolutos
@@ -217,6 +225,7 @@
     if (o.state === 'listo') return `Listo ${ago(o.readyAt)}`;
     if (o.state === 'camino') return o.type === 'repartidor' ? `Con el repartidor ${ago(o.dispatchedAt)}` : `En camino ${ago(o.dispatchedAt)}`;
     if (o.state === 'entregado') return `Entregado ${hhmm(o.doneAt)}`;
+    if (o.state === 'noretirado') return `No retirado · cierre ${hhmm(o.closedAt)}`;
     return `Cancelado ${hhmm(o.cancel.at)}`;
   }
 
@@ -273,10 +282,11 @@
     if (!o) return `<aside class="detail" aria-label="Detalle del pedido"><div class="detail-empty"><i data-lucide="mouse-pointer-click" class="icon"></i><p>Elige un pedido para ver el detalle.</p></div></aside>`;
     const delivery = o.type === 'retiro'
       ? `<span class="d-label">Código de retiro</span><div class="code-big">${o.txCode}</div><p class="field-help">El Cliente final lo muestra en su app amiPASS al retirar.</p>
-         ${o.state === 'listo' ? '<div class="placeholder-field mt-12"><b>Si el Cliente final no retira hoy:</b> por definir con Producto. El Cliente final pierde la compra sin devolución (ACS-607), pero falta decidir qué ve y qué hace el comercio.</div>' : ''}`
+         ${o.state === 'listo' ? '<p class="field-help mt-8"><b>Si no lo retira hoy:</b> al cierre del horario de pedidos queda como «No retirado». El pago no se devuelve: el Cliente final lo acepta al pagar. <span class="pending-tag">Por definir</span> cómo se ve en tus ventas.</p>' : ''}
+         ${o.state === 'noretirado' ? `<p class="field-help mt-8">El Cliente final no lo retiró antes del cierre (${hhmm(o.closedAt)}). El pago no se devuelve.</p>` : ''}`
       : o.type === 'repartidor'
         ? `<span class="d-label">Despacho con amiPASS</span><div class="addr"><b>${o.address.street}, ${o.address.unit}</b><span>${o.address.comuna}</span>${o.address.note ? `<div class="item-note mt-8"><i data-lucide="message-square-text" class="icon icon-xs"></i>${esc(o.address.note)}</div>` : ''}</div>
-           ${o.state === 'nuevo' ? '<p class="field-help mt-8">Al aceptar, pedimos un repartidor de amiPASS que retira el pedido en tu local.</p>' : o.courier ? `<div class="courier-box mt-12" role="status"><i data-lucide="${o.courier.st === 'buscando' ? 'loader' : o.courier.st === 'retirado' ? 'navigation' : 'user-round'}" class="icon icon-sm"></i><div><b>${courierText(o)}</b><span>${o.courier.st === 'retirado' ? 'Se marca entregado cuando el repartidor lo confirme.' : o.courier.st === 'llego' ? 'Entrégale el pedido y márcalo como entregado.' : o.courier.st === 'buscando' ? 'Si no encontramos repartidor, el pedido se cancela y se devuelve el pago.' : 'Te avisamos cuando llegue a tu local.'}</span></div></div>` : ''}`
+           ${o.state === 'nuevo' ? '<p class="field-help mt-8">Al aceptar, pedimos un repartidor de amiPASS que retira el pedido en tu local.</p>' : o.courier ? `<div class="courier-box mt-12" role="status"><i data-lucide="${o.courier.st === 'buscando' ? 'loader' : o.courier.st === 'retirado' ? 'navigation' : 'user-round'}" class="icon icon-sm"></i><div><b>${courierText(o)}</b><span>${o.courier.st === 'retirado' ? 'Se marca entregado cuando el repartidor lo confirme.' : o.courier.st === 'llego' ? 'Entrégale el pedido y márcalo como entregado.' : o.courier.st === 'buscando' ? `Si no encontramos repartidor, el pedido se cancela y ${RULES.refundShort(o.ch)}.` : 'Te avisamos cuando llegue a tu local.'}</span></div></div>` : ''}`
       : o.type === 'propio'
         ? `<span class="d-label">Dirección de despacho</span><div class="addr"><b>${o.address.street}, ${o.address.unit}</b><span>${o.address.comuna}</span>${o.address.note ? `<div class="item-note mt-8"><i data-lucide="message-square-text" class="icon icon-xs"></i>${esc(o.address.note)}</div>` : ''}</div>`
         : `<span class="d-label">Entrega</span><p>Lo retira un repartidor de ${CH[o.ch].name}. ${CH[o.ch].future ? '<span class="future-tag">Futuro</span>' : ''}</p>`;
@@ -287,8 +297,9 @@
       <div class="detail-scroll">
         <div class="detail-head">${chChip(o.ch)}<h2 id="dTitle" tabindex="-1">#${o.code}</h2>${ost(o)}${asSheet ? '<button class="icon-btn" data-action="close-sheet" aria-label="Cerrar detalle"><i data-lucide="x" class="icon icon-sm"></i></button>' : ''}</div>
         <div class="timeline">${o.history.map(h => `<span>${hhmm(h.at)} · ${h.text}</span>`).join('')}</div>
-        ${o.state === 'nuevo' ? `<div class="d-block">${deadlineClock(o)}${deadlineBar(o)}<p class="field-help mt-8">${CH[o.ch].name} da ${String(WINDOW_MIN[o.ch]).replace('.', ',')} min para responder. Si no respondes, se cancela solo y al Cliente final se le devuelve el pago.</p></div>` : ''}
-        ${o.cancel ? `<div class="d-block"><span class="d-label">Motivo de cancelación</span><p><b>${esc(o.cancel.reason)}</b></p><p class="field-help">${o.cancel.by === 'Sistema' ? 'Lo canceló el sistema' : `Lo canceló ${o.cancel.by}`} a las ${hhmm(o.cancel.at)}. ${o.ch === 'amipass' ? 'Al Cliente final se le devolvió el pago.' : ''}</p></div>` : ''}
+        ${o.state === 'nuevo' ? `<div class="d-block">${deadlineClock(o)}${deadlineBar(o)}<p class="field-help mt-8">${CH[o.ch].name} da ${String(WINDOW_MIN[o.ch]).replace('.', ',')} min para responder${CH[o.ch].proposal ? ' <span class="pending-tag">Propuesta</span>' : ''}. Si no respondes, se cancela solo y ${RULES.refundShort(o.ch)}.</p></div>` : ''}
+        ${o.cancel ? `<div class="d-block"><span class="d-label">Motivo de cancelación</span><p><b>${esc(o.cancel.reason)}</b></p><p class="field-help">${o.cancel.by === 'Sistema' ? 'Lo canceló el sistema' : `Lo canceló ${o.cancel.by}`} a las ${hhmm(o.cancel.at)}.</p></div>` : ''}
+        ${customerBlock(o)}
         <div class="d-block"><span class="d-label">Cliente final</span><p><b>${esc(o.customer.name)}</b></p><p class="field-help num">${o.ch === 'amipass' ? o.customer.phone : `Contacto a través de ${CH[o.ch].name}`}</p></div>
         <div class="d-block">${delivery}</div>
         <div class="d-block"><span class="d-label">Productos</span>${itemsList(o)}</div>
@@ -384,7 +395,7 @@
   }
 
   function renderHistorial() {
-    const rows = S.orders.filter(o => ['entregado', 'cancelado'].includes(o.state) && visible(o))
+    const rows = S.orders.filter(o => ['entregado', 'cancelado', 'noretirado'].includes(o.state) && visible(o))
       .filter(o => S.histState === 'todos' || o.state === S.histState)
       .filter(o => S.histCh === 'todos' || o.ch === S.histCh)
       .filter(o => !S.query.trim() || `${o.code} ${o.customer.name} ${o.txCode}`.toLowerCase().includes(S.query.trim().toLowerCase().replace(/^#/, '')))
@@ -392,7 +403,7 @@
     const list = S.histDate === 'hoy' ? rows : [];
     return `<div class="hist-filters">
         <select class="select" aria-label="Fecha" data-action="hist" data-k="histDate"><option value="hoy" ${S.histDate === 'hoy' ? 'selected' : ''}>Hoy</option><option value="ayer" ${S.histDate === 'ayer' ? 'selected' : ''}>Ayer</option><option value="7" ${S.histDate === '7' ? 'selected' : ''}>Últimos 7 días</option></select>
-        <select class="select" aria-label="Estado" data-action="hist" data-k="histState"><option value="todos">Todos los estados</option><option value="entregado" ${S.histState === 'entregado' ? 'selected' : ''}>Entregados</option><option value="cancelado" ${S.histState === 'cancelado' ? 'selected' : ''}>Cancelados</option></select>
+        <select class="select" aria-label="Estado" data-action="hist" data-k="histState"><option value="todos">Todos los estados</option><option value="entregado" ${S.histState === 'entregado' ? 'selected' : ''}>Entregados</option><option value="cancelado" ${S.histState === 'cancelado' ? 'selected' : ''}>Cancelados</option><option value="noretirado" ${S.histState === 'noretirado' ? 'selected' : ''}>No retirados</option></select>
         ${S.multi ? `<select class="select" aria-label="Canal" data-action="hist" data-k="histCh"><option value="todos">Todos los canales</option>${Object.keys(CH).map(k => `<option value="${k}" ${S.histCh === k ? 'selected' : ''}>${CH[k].name}</option>`).join('')}</select>` : ''}
       </div>
       ${list.length ? `<table class="hist-table"><thead><tr><th scope="col">Hora</th><th scope="col">Pedido</th>${S.multi ? '<th scope="col">Canal</th>' : ''}<th scope="col">Cliente final</th><th scope="col">Entrega</th><th scope="col">Estado</th><th scope="col">Total</th></tr></thead>
@@ -521,7 +532,8 @@
   function reasonModal(o, kind) {
     const reject = kind === 'reject';
     const reasons = (reject ? REJECT_REASONS : CANCEL_REASONS).filter(r => r !== 'Dirección fuera de cobertura' || (o.type === 'propio' || o.type === 'repartidor'));
-    const refund = o.ch === 'amipass' ? 'Al Cliente final se le devuelve el pago automáticamente en amiPASS.' : `La devolución la gestiona ${CH[o.ch].name} (por confirmar en cada integración).`;
+    const refund = `${RULES.refundText(o.ch)} <span class="pending-tag">Plazo por definir</span>`;
+    const names = [...new Set(o.items.map(i => i.name))];
     openModal(`
       <div class="modal-head"><h2 id="modalTitle">${reject ? 'Rechazar' : 'Cancelar'} pedido #${o.code}</h2><button class="icon-btn" data-action="close-modal" aria-label="Cerrar"><i data-lucide="x" class="icon icon-sm"></i></button></div>
       <div class="modal-body">
@@ -531,6 +543,10 @@
           ${reasons.map((r, i) => `<label class="check"><input type="radio" name="reason" value="${r}" data-action="reason-pick" ${i === 0 ? '' : ''}><span><b>${r}</b></span></label>`).join('')}
         </fieldset>
         <div class="field" id="otherWrap" hidden><label class="field-label" for="otherReason">Cuéntanos el motivo</label><input class="input" id="otherReason" data-action="reason-other"></div>
+        <fieldset class="fieldset-reset check-list mt-12" id="soldoutWrap" hidden><legend class="field-label lead">¿Qué se agotó? <span class="optional">(opcional)</span></legend>
+          ${names.map(n => `<label class="check"><input type="checkbox" name="soldout" value="${esc(n)}" data-action="soldout-pick"><span><b>${esc(n)}</b></span></label>`).join('')}
+          <p class="field-help">Lo marcamos agotado en ${S.multi ? 'todos tus canales' : 'tu tienda'} para que no llegue otro pedido con él. Lo vuelves a activar en Gestión de productos.</p>
+        </fieldset>
       </div>
       <div class="modal-foot"><button class="btn btn-secondary" data-action="close-modal">Volver</button><button class="btn btn-danger-solid" id="confirmReason" data-action="do-${kind}" data-id="${o.id}" disabled>${reject ? 'Rechazar pedido' : 'Cancelar pedido'}</button></div>`, kind, 'input[name="reason"]');
   }
@@ -638,7 +654,7 @@
     const m = $('#modal .modal');
     if (!m) return;
     m.innerHTML = `<div class="modal-head"><h2 id="modalTitle">Venció el pedido #${o.code}</h2></div>
-      <div class="modal-body"><p>Se acabó el plazo para responder. El pedido se canceló solo y ${o.ch === 'amipass' ? 'al Cliente final se le devolvió el pago' : `${CH[o.ch].name} gestiona la devolución`}.</p></div>
+      <div class="modal-body"><p>Se acabó el plazo para responder. El pedido se canceló solo. ${RULES.refundText(o.ch)}</p></div>
       <div class="modal-foot"><button class="btn btn-primary" data-action="close-modal">Entendido</button></div>`;
     S.modalKind = 'expired';
     m.querySelector('.btn-primary').focus();
@@ -665,15 +681,15 @@
       }
       const autopause = S.streak >= 2 && !window.Shell.isPaused();
       if (autopause) window.Shell.autoPause();
-      toast(expired.length === 1 ? `Venció el pedido #${expired[0].code}` : `Vencieron ${expired.length} pedidos`, `Se cancelaron solos y al Cliente final se le devolvió el pago.${autopause ? ' Pausamos tu tienda para que no se acumulen más.' : ''}`, 'warn');
+      toast(expired.length === 1 ? `Venció el pedido #${expired[0].code}` : `Vencieron ${expired.length} pedidos`, `Se cancelaron solos y el Cliente final recibe el aviso.${autopause ? ' Pausamos tu tienda para que no se acumulen más.' : ''}`, 'warn');
       announce(`${expired.length === 1 ? 'Venció un pedido' : `Vencieron ${expired.length} pedidos`}.${autopause ? ' La tienda quedó en pausa.' : ''}`);
       const focusSel = document.activeElement && document.activeElement.closest('[data-card]') ? null : null;
       render();
       if (focusSel) focusSel.focus();
       return;
     }
-    // Recordatorio sonoro cada 45 s mientras haya pedidos nuevos sin responder
-    if (newOrders().length && !window.Shell.isPaused() && now - S.lastChime > 45000) { S.lastChime = now; chime(); }
+    // Recordatorio sonoro cada 30 s mientras haya pedidos nuevos sin responder
+    if (newOrders().length && !window.Shell.isPaused() && now - S.lastChime > 30000) { S.lastChime = now; chime(); }
     document.querySelectorAll('[data-deadline]').forEach(el => {
       const o = find(el.dataset.deadline);
       if (!o || o.state !== 'nuevo') return;
@@ -717,6 +733,7 @@
         <button class="chip" data-action="dev-pause" data-v="auto">Pausada sola</button>
         ${S.multi ? '<button class="chip" data-action="dev-pause" data-v="canal">Rappi en pausa</button>' : ''}
       </div></div>
+      <div class="dev-group"><b>Fin del día</b><div class="chips"><button class="chip" data-action="dev-close">Cierre: retiros no recogidos</button></div></div>
       ${isMobile() ? '<p>En celular la vista es siempre en pestañas.</p>' : ''}`;
   }
 
@@ -812,8 +829,10 @@
         if (reason === 'Otro motivo') reason = ($('#otherReason').value.trim() || 'Otro motivo');
         o.state = 'cancelado'; o.deadline = null; o.cancel = { by: 'Lucía', reason, at: Date.now() }; o.history.push({ at: Date.now(), text: `${a === 'do-reject' ? 'Rechazado' : 'Cancelado'}: ${reason}` });
         if (a === 'do-reject') S.streak = 0;
+        const soldout = reason === 'Sin stock de un producto' ? [...document.querySelectorAll('input[name="soldout"]:checked')].map(x => x.value) : [];
         closeModal(false); S.sheetOpen = false;
-        toast(`Pedido #${o.code} ${a === 'do-reject' ? 'rechazado' : 'cancelado'}`, o.ch === 'amipass' ? 'Al Cliente final se le devuelve el pago automáticamente.' : null, 'info');
+        toast(`Pedido #${o.code} ${a === 'do-reject' ? 'rechazado' : 'cancelado'}`, RULES.refundText(o.ch), 'info');
+        if (soldout.length) setTimeout(() => toast(`${soldout.join(', ')}: agotado`, `No se puede pedir en ${S.multi ? 'ningún canal' : 'tu tienda'} hasta que lo reactives en Gestión de productos.`, 'ok'), 300);
         afterAction(o); break;
       }
       case 'ready': advance(o, 'ready'); break;
@@ -840,6 +859,13 @@
         S[k] = v === 'true' ? true : v === 'false' ? false : v;
         if (k === 'multi') { window.Shell.setMultichannel(S.multi); S.chFilter = 'todos'; S.histCh = 'todos'; }
         if (k === 'load' || k === 'multi' || k === 'despacho') { S.orders = seed(); S.selected = null; S.sheetOpen = false; S.streak = 0; }
+        render(); break;
+      }
+      case 'dev-close': {
+        const now = Date.now();
+        const left = S.orders.filter(x => x.state === 'listo' && x.type === 'retiro' && visible(x));
+        left.forEach(x => { x.state = 'noretirado'; x.closedAt = now; x.history.push({ at: now, text: 'No retirado al cierre' }); });
+        toast(left.length ? `${left.length === 1 ? '1 pedido quedó' : `${left.length} pedidos quedaron`} como No retirado` : 'No había retiros pendientes', left.length ? 'Lo ves en Historial. El pago no se devuelve.' : null, 'info');
         render(); break;
       }
       case 'dev-pause': window.Shell.setPauseScenario(t.dataset.v); S.streak = 0; if (t.dataset.v === 'auto') S.expiredToday = Math.max(2, S.expiredToday); render(); break;
@@ -900,6 +926,7 @@
     if (t.dataset.action === 'hist') { S[t.dataset.k] = t.value; render({ focus: `[data-k="${t.dataset.k}"]` }); }
     if (t.dataset.action === 'reason-pick') {
       const other = t.value === 'Otro motivo';
+      const sw = $('#soldoutWrap'); if (sw) sw.hidden = t.value !== 'Sin stock de un producto';
       $('#otherWrap').hidden = !other;
       $('#confirmReason').disabled = other && !$('#otherReason').value.trim();
       document.querySelectorAll('#modal .check').forEach(c => c.classList.toggle('is-on', c.querySelector('input').checked));
@@ -942,6 +969,15 @@
   if (q.get('pause')) { window.Shell.setPauseScenario(q.get('pause')); if (q.get('pause') === 'auto') S.expiredToday = 2; }
   if (S.selected) S.sheetOpen = true;
   render();
-  setInterval(tick, 1000);
+  // Título de la pestaña: cuenta los pedidos nuevos y parpadea si la pestaña no está a la vista
+  const BASE_TITLE = document.title;
+  let blink = false;
+  function syncTitle() {
+    const n = newOrders().length;
+    if (!n) { document.title = BASE_TITLE; return; }
+    blink = !blink;
+    document.title = document.hidden && blink ? `🔔 ${n === 1 ? 'Pedido nuevo' : `${n} pedidos nuevos`}` : `(${n}) ${BASE_TITLE}`;
+  }
+  setInterval(() => { tick(); syncTitle(); }, 1000);
   if (q.get('simulate')) setTimeout(simulateNew, 800);
 })();

@@ -20,22 +20,22 @@
   const opt = (name, price = '', avail = true) => ({ id: nid('o'), name, price: String(price), avail });
   const grp = (name, multi, required, max, options) => ({ id: nid('g'), name, multi, required, max, options });
   const PRODUCTS = [
-    { id: 'p1', name: 'Hamburguesa El Roble', cat: 'Sándwiches', price: 6490, online: true, photo: false, desc: 'Hamburguesa a la plancha con lechuga y tomate.', groups: [
+    { id: 'p1', name: 'Hamburguesa El Roble', cat: 'Sándwiches', price: 6490, online: true, food: true, photo: false, desc: 'Hamburguesa a la plancha con lechuga y tomate.', groups: [
       grp('Carne', false, true, 1, [opt('Vacuno'), opt('Pollo'), opt('Angus', 2000)]),
       grp('Queso', false, false, 1, [opt('Cheddar'), opt('Mantecoso'), opt('Sin queso')]),
       grp('Extras', true, false, 3, [opt('Tocino', 1000), opt('Queso extra', 700), opt('Palta', 800, false), opt('Huevo frito', 600)]),
     ] },
-    { id: 'p2', name: 'Churrasco italiano', cat: 'Sándwiches', price: 6990, online: true, photo: true, desc: 'Churrasco de vacuno con tomate, palta y mayonesa casera.', groups: [
+    { id: 'p2', name: 'Churrasco italiano', cat: 'Sándwiches', price: 6990, online: true, food: true, photo: true, desc: 'Churrasco de vacuno con tomate, palta y mayonesa casera.', groups: [
       grp('Pan', false, true, 1, [opt('Frica'), opt('Marraqueta'), opt('Integral', 300)]),
     ] },
-    { id: 'p3', name: 'Completo italiano', cat: 'Completos', price: 2990, online: true, photo: true, desc: 'Vienesa con tomate, palta y mayonesa.', groups: [] },
-    { id: 'p4', name: 'Papas fritas medianas', cat: 'Acompañamientos', price: 2990, online: true, photo: false, desc: '', groups: [
+    { id: 'p3', name: 'Completo italiano', cat: 'Completos', price: 2990, online: true, food: true, photo: true, desc: 'Vienesa con tomate, palta y mayonesa.', groups: [] },
+    { id: 'p4', name: 'Papas fritas medianas', cat: 'Acompañamientos', price: 2990, online: true, food: true, photo: false, desc: '', groups: [
       grp('Salsas', true, false, 2, [opt('Mayonesa'), opt('Kétchup'), opt('Mostaza'), opt('Ají')]),
     ] },
-    { id: 'p5', name: 'Bebida lata 350 ml', cat: 'Bebidas', price: 1490, online: true, photo: true, desc: '', groups: [
+    { id: 'p5', name: 'Bebida lata 350 ml', cat: 'Bebidas', price: 1490, online: true, food: true, photo: true, desc: '', groups: [
       grp('Sabor', false, true, 1, [opt('Coca-Cola'), opt('Coca-Cola Zero'), opt('Sprite'), opt('Fanta')]),
     ] },
-    { id: 'p6', name: 'Kuchen de manzana', cat: 'Postres', price: 2590, online: false, photo: true, desc: 'Kuchen casero de manzana.', groups: [] },
+    { id: 'p6', name: 'Kuchen de manzana', cat: 'Postres', price: 2590, online: false, food: true, photo: true, desc: 'Kuchen casero de manzana.', groups: [] },
   ];
 
   // ───────── Estado ─────────
@@ -126,7 +126,7 @@
       <td class="pick-cell"><input type="checkbox" data-action="pick" data-id="${p.id}" ${S.picked.has(p.id) ? 'checked' : ''} aria-label="Seleccionar ${p.name}"></td>
       <td><span class="p-name">${p.name}</span><div class="field-help">${p.cat}</div></td>
       <td class="num c-hide">${money(p.price)}</td>
-      <td>${p.online ? '<span class="cat-tag on">Se vende online</span>' : '<span class="cat-tag off">Solo en local</span>'}</td>
+      <td>${p.online ? '<span class="cat-tag on">Se vende online</span>' : '<span class="cat-tag off">Solo en local</span>'}${p.online && !p.food ? '<div class="field-help">Sin saldo de alimentación</div>' : ''}</td>
       <td class="c-hide">${p.groups.length ? `${p.groups.length} ${p.groups.length === 1 ? 'grupo' : 'grupos'} de opciones` : '<span class="muted">Sin opciones</span>'}</td>
       <td><div class="p-actions">
         <button class="btn btn-secondary btn-sm" data-action="open-product" data-id="${p.id}"><i data-lucide="pencil" class="icon icon-xs"></i>Editar</button>
@@ -306,7 +306,9 @@
   function onlineToggle() {
     const d = S.draft;
     return `<label class="online-toggle ${d.online ? 'is-on' : ''}"><input type="checkbox" data-action="online" ${d.online ? 'checked' : ''}>
-      <span><b>Vender online</b><small>Aparece en tu tienda de la app amiPASS al mismo precio que en el local.</small></span></label>`;
+      <span><b>Vender online</b><small>Aparece en tu tienda de la app amiPASS al mismo precio que en el local.</small></span></label>
+      ${d.online ? `<label class="online-toggle food-toggle mt-12 ${d.food ? 'is-on' : ''}"><input type="checkbox" data-action="food" ${d.food ? 'checked' : ''}>
+      <span><b>Se puede pagar con saldo de alimentación</b><small>${d.food ? 'El Cliente final puede pagarlo con su bolsillo de alimentación de amiPASS.' : 'En la app amiPASS se paga solo con otro medio, como su tarjeta.'} Desactívalo en productos que no son alimentos, como alcohol, cigarros o artículos de aseo. En otras apps de venta no aplica.</small></span></label>` : ''}`;
   }
   function headFor(title, sub) {
     const d = S.draft;
@@ -609,6 +611,7 @@
     const t = e.target, a = t.dataset.action, d = S.draft;
     const g = t.dataset.g ? G(t.dataset.g) : null;
     if (a === 'online') { d.online = t.checked; render(); }
+    if (a === 'food') { d.food = t.checked; render(); }
     else if (a === 'grp-req') { g.required = t.checked; S.activeGroup = g.id; render(); }
     else if (a === 'opt-avail') { O(g, t.dataset.o).avail = t.checked; S.activeGroup = g.id; render(); }
     else if (a === 'pv-pick') {

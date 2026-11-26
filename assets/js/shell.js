@@ -5,11 +5,19 @@
 (() => {
   'use strict';
 
+  // Reglas de cada canal: una sola fuente para Activación, Más canales de venta y Mis pedidos.
+  // respond = minutos para responder (null = llega aceptado); proposal = valor propuesto, no confirmado.
   const CHANNELS = {
-    amipass: { name: 'amiPASS', short: 'A', future: false },
-    uber: { name: 'Uber Eats', short: 'U', future: true },
-    rappi: { name: 'Rappi', short: 'R', future: true },
-    pedidosya: { name: 'PedidosYa', short: 'P', future: true },
+    amipass: { name: 'amiPASS', short: 'A', future: false, respond: 15, proposal: true, refundBy: 'amiPASS' },
+    uber: { name: 'Uber Eats', short: 'U', future: true, respond: 11.5, refundBy: 'Uber Eats' },
+    rappi: { name: 'Rappi', short: 'R', future: true, respond: 4, refundBy: 'Rappi' },
+    pedidosya: { name: 'PedidosYa', short: 'P', future: true, respond: null, refundBy: 'PedidosYa' },
+  };
+  const fmtMin = m => String(m).replace('.', ',');
+  const RULES = {
+    respondText: k => { const c = CHANNELS[k]; return c.respond ? `${fmtMin(c.respond)} min para responder` : 'Llega aceptado'; },
+    refundText: k => `La devolución al Cliente final la gestiona ${CHANNELS[k].refundBy}.`,
+    refundShort: k => `${CHANNELS[k].refundBy} gestiona la devolución`,
   };
   const REASONS = ['Mucha demanda en cocina', 'Problema técnico', 'Cerramos por un rato', 'Otro motivo'];
   const DURATIONS = [
@@ -237,6 +245,7 @@
 
   window.Shell = {
     CHANNELS,
+    RULES,
     init(opts) { Object.assign(st, opts); st.pause = load(); render(); },
     render,
     setTitle(t) { st.title = t; render(); },

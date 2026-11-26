@@ -505,7 +505,7 @@
         <ul class="fact-list">
           <li><i data-lucide="truck" class="icon icon-sm"></i><span>Cuando aceptas un pedido, pedimos un repartidor que lo retira en tu local y lo lleva al Cliente final.</span></li>
           <li><i data-lucide="map" class="icon icon-sm"></i><span>No defines zonas ni costos: la cobertura y el costo del envío se calculan en cada compra según la distancia, y los paga el Cliente final.</span></li>
-          <li><i data-lucide="circle-x" class="icon icon-sm"></i><span>Si no encontramos repartidor, el pedido se cancela y al Cliente final se le devuelve el pago.</span></li>
+          <li><i data-lucide="circle-x" class="icon icon-sm"></i><span>Si no encontramos repartidor, el pedido se cancela y amiPASS gestiona la devolución al Cliente final.</span></li>
         </ul>
         ${S.location === 'sin' ? `<div class="banner banner-warn" role="alert"><i data-lucide="map-pin-off" class="icon"></i><div><b>Para pedir repartidores necesitamos la ubicación de tu local.</b><p>Márcala en <button class="link" data-action="outside" data-label="Mi local">Mi local</button> y vuelve aquí. Mientras tanto, puedes publicar solo con retiro en el local.</p><button class="btn btn-secondary btn-sm mt-8" data-action="pickup-only">Publicar solo con retiro</button></div></div>` : ''}
         <div class="placeholder-field mt-12"><b>Comisión:</b> por definir con Producto si mostramos aquí que la venta con despacho de amiPASS tiene otra comisión.</div>`;
@@ -529,6 +529,7 @@
         <div class="row-2 mt-16">
           <div class="field"><label class="field-label" for="fMin">Monto mínimo de compra <span class="optional">(opcional)</span></label>
             <div class="input-money"><span>$</span><input id="fMin" class="input num" inputmode="numeric" data-action="field" data-k="minOrder" value="${esc(d.minOrder)}" placeholder="Sin mínimo"></div>
+            <span class="field-help">Aplica a todos los pedidos de la app amiPASS, con retiro o despacho.</span>
           </div>
           ${d.delivery ? '<div class="field"><span class="field-label">Envío gratis sobre un monto</span><div class="placeholder-field">Por definir con Producto: el diseño técnico lo incluye, pero también excluye las promociones de envío gratis.</div></div>' : ''}
         </div>
@@ -576,7 +577,30 @@
         <li class="mk-card ${S.published ? 'mk-on' : 'mk-off'} mk-base"><span class="ch-mark mk-mark mk-amipass" aria-hidden="true">A</span><div class="mk-text"><b>App amiPASS</b><span class="mk-state">${S.published ? 'Activa' : 'Se activa al publicar'}</span><small>Tu canal principal. Se configura en las secciones de arriba.</small></div></li>
         ${MARKETS.map(card).join('')}
       </ul>
+      ${rulesTable()}
       <div class="placeholder-field mt-12"><b>Por definir con tech:</b> cómo se vincula cada app (cuenta de partner de amiPASS o la cuenta del comercio), si los precios pueden ser distintos por canal y quién despacha sus pedidos.</div>`;
+  }
+
+  // Reglas de cada canal (fuente común en shell.js): lo que el local debe saber para operar todos igual
+  function amipassDeliveryText() {
+    const d = S.data; const parts = [];
+    if (d.pickup) parts.push('retiro en el local');
+    if (d.delivery) parts.push('despacho propio');
+    if (d.amipassDelivery) parts.push('despacho con amiPASS');
+    return parts.length ? parts.join(' y ').replace(/^./, c => c.toUpperCase()) : 'Por configurar en Entrega';
+  }
+  function rulesTable() {
+    const C = window.Shell.CHANNELS; const R = window.Shell.RULES;
+    const shown = ['amipass', ...MARKETS.filter(k => S.ch[k] !== 'off')];
+    const row = k => `<tr><th scope="row"><span class="ch-mark mk-mark ${k === 'amipass' ? 'mk-amipass' : ''}" aria-hidden="true">${C[k].short}</span>${k === 'amipass' ? 'App amiPASS' : C[k].name}</th>
+      <td>${R.respondText(k)}${C[k].proposal ? ' <span class="pending-tag">Propuesta</span>' : ''}</td>
+      <td>${k === 'amipass' ? esc(amipassDeliveryText()) : `Repartidor de ${C[k].name} <span class="pending-tag">Por definir</span>`}</td>
+      <td>${C[k].refundBy}</td></tr>`;
+    return `<div class="rules-wrap mt-16"><h3 class="ch-group-head"><i data-lucide="scale" class="icon icon-sm"></i>Reglas de cada canal</h3>
+      <p class="field-help">Lo que cambia entre canales. Lo demás es igual en todos: tus productos, tu tiempo de preparación (${S.data.prep} min), tu horario y tus pausas.</p>
+      <div class="table-scroll"><table class="rules-table"><thead><tr><th scope="col">Canal</th><th scope="col">Para responder</th><th scope="col">Quién entrega</th><th scope="col">Devoluciones</th></tr></thead>
+      <tbody>${shown.map(row).join('')}</tbody></table></div>
+      ${shown.length === 1 ? '<p class="field-help mt-8">Cuando conectes otra app, aparece aquí con sus reglas.</p>' : ''}</div>`;
   }
 
   function mkModal() {
@@ -608,7 +632,13 @@
           <li><i data-lucide="timer" class="icon icon-sm"></i><span>Tu tiempo de preparación: <b class="num">${d.prep} min</b>, el mismo de Entrega.</span></li>
           <li><i data-lucide="circle-pause" class="icon icon-sm"></i><span>Las pausas: cuando pausas ${n}, deja de recibir pedidos.</span></li>
         </ul>
-        <p class="mt-12"><b>Entrega:</b> lo retira un repartidor de ${n}. ${n} revisa tu menú antes de activarlo y te avisamos cuando esté listo.</p>
+        <p class="mt-12"><b>Reglas de ${n}:</b></p>
+        <ul class="fact-list">
+          <li><i data-lucide="timer" class="icon icon-sm"></i><span>${window.Shell.RULES.respondText(k)}${window.Shell.CHANNELS[k].respond ? '' : ': no necesitas aceptar sus pedidos, empiezas a prepararlos de inmediato'}.</span></li>
+          <li><i data-lucide="truck" class="icon icon-sm"></i><span>Lo retira un repartidor de ${n}.</span></li>
+          <li><i data-lucide="undo-2" class="icon icon-sm"></i><span>${window.Shell.RULES.refundText(k)}</span></li>
+        </ul>
+        <p class="mt-12">${n} revisa tu menú antes de activarlo y te avisamos cuando esté listo.</p>
         <div class="placeholder-field mt-12"><b>Por definir con tech:</b> si puedes poner precios distintos en ${n}, si el repartidor es siempre de ${n} o puede ser tu despacho, y cuánto tarda su revisión.</div>
       </div>
       <div class="modal-foot"><button class="btn btn-secondary" data-action="mk-back"><i data-lucide="arrow-left" class="icon icon-sm"></i>Atrás</button><button class="btn btn-primary" data-action="mk-send"><i data-lucide="send" class="icon icon-sm"></i>Enviar a revisión</button></div>`, '[data-action="mk-send"]');
@@ -666,8 +696,9 @@
   const TERMS_FACTS = `<ul>
       <li>Los pedidos se pagan con amiPASS en la app. No cobras nada en tu caja.</li>
       <li>No emites boleta por los pedidos online: van en tu Factura Comercio a amiPASS.</li>
-      <li>Si rechazas, cancelas o no respondes un pedido, al Cliente final se le devuelve el pago automáticamente.</li>
-      <li>Tienes 15 minutos para responder cada pedido nuevo.</li>
+      <li>Si rechazas, cancelas o no respondes un pedido, amiPASS gestiona la devolución al Cliente final. <span class="pending-tag">Plazo por definir</span></li>
+      <li>Tienes 15 minutos para responder cada pedido nuevo. <span class="pending-tag">Propuesta</span></li>
+      <li>Si el Cliente final no retira su pedido antes del cierre, queda como «No retirado» y el pago no se devuelve.</li>
     </ul>`;
   const TERMS_PENDING = '<div class="placeholder-field mt-12">Texto legal completo y comisión: pendientes. Los entregan Producto y Legal.</div>';
 
@@ -888,7 +919,7 @@
           <p>${st.open ? `Está abierta y puede recibir pedidos desde ahora. ${st.sub}.` : `Está cerrada por horario. ${st.sub}: desde ese momento recibe pedidos.`}</p>
           <ul class="next-list">
             <li><span class="n-icon"><i data-lucide="bell-ring" class="icon icon-sm"></i></span><div><b>Los pedidos llegan a amiPOS con sonido</b><span>Avisan en cualquier pantalla mientras amiPOS esté abierto en este equipo.</span></div></li>
-            <li><span class="n-icon"><i data-lucide="timer" class="icon icon-sm"></i></span><div><b>Tienes 15 minutos para responder cada pedido</b><span>Si no respondes, se cancela y al Cliente final se le devuelve el pago. Con 2 pedidos seguidos sin responder, la tienda se pausa sola.</span></div></li>
+            <li><span class="n-icon"><i data-lucide="timer" class="icon icon-sm"></i></span><div><b>Tienes 15 minutos para responder cada pedido</b><span>Si no respondes, se cancela y amiPASS gestiona la devolución. Con 2 pedidos seguidos sin responder, la tienda se pausa sola.${MARKETS.some(k => S.ch[k] !== 'off') ? ' Cada app tiene su propio plazo: lo ves en Más canales de venta.' : ''}</span></div></li>
             ${MARKETS.some(k => S.ch[k] === 'review') ? `<li><span class="n-icon"><i data-lucide="layers" class="icon icon-sm"></i></span><div><b>${MARKETS.filter(k => S.ch[k] === 'review').map(k => MK[k]).join(' y ')}: en revisión</b><span>Cuando aprueben tu menú, sus pedidos llegan a la misma bandeja de Mis pedidos.</span></div></li>` : `<li><span class="n-icon"><i data-lucide="layers" class="icon icon-sm"></i></span><div><b>Suma Uber Eats, Rappi o PedidosYa</b><span>Desde Más canales de venta, cuando quieras.</span></div></li>`}
             <li><span class="n-icon"><i data-lucide="chart-column" class="icon icon-sm"></i></span><div><b>Cada pedido pagado es una venta</b><span>La ves en Resumen de ventas, separada por canal.</span></div></li>
           </ul>

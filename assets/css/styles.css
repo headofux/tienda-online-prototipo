@@ -718,3 +718,14 @@ p { text-wrap: pretty; }
 .other-apps li > div span:last-child { color: var(--ink-2); font-size: var(--fs-sm); }
 .mk-state-inline { font-size: var(--fs-xs); font-weight: 600; color: var(--action); }
 .mk-delivery { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; color: var(--ink-2) !important; }
+
+/* Reglas de cada canal (Más canales de venta) */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.rules-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); min-width: 520px; }
+.rules-table th, .rules-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink-2); }
+.rules-table thead th { background: var(--sunken); font-weight: 600; color: var(--ink-3); font-size: var(--fs-xs); text-transform: none; }
+.rules-table tbody tr:last-child th, .rules-table tbody tr:last-child td { border-bottom: 0; }
+.rules-table tbody th { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.rules-table tbody th .ch-mark { margin-right: 8px; vertical-align: middle; }
+.rules-table .mk-mark { width: 24px; height: 24px; font-size: var(--fs-xs); }
+.rules-table .pending-tag { display: inline-block; white-space: nowrap; margin-top: 2px; }

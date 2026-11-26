@@ -112,7 +112,7 @@
         ${s.tx ? `<dt>Código de transacción</dt><dd class="num">${s.tx}</dd>` : ''}
         <dt>Boleta</dt><dd>${online ? (s.ch === 'amipass' ? 'No aplica: va en tu Factura Comercio a amiPASS' : 'Por definir con cada canal') : s.receipt === 'Sin boleta' ? 'Sin boleta: amiPASS no emite boleta' : s.receipt}</dd>
         ${online ? '<dt>Caja</dt><dd>Sin caja: no entra al cierre de caja</dd>' : ''}
-        ${s.status === 'void' ? `<dt>Anulación</dt><dd>${s.voidReason}${online && s.ch === 'amipass' ? '. Al Cliente final se le devolvió el pago.' : ''}</dd>` : ''}
+        ${s.status === 'void' ? `<dt>Anulación</dt><dd>${s.voidReason}${online ? `. La devolución al Cliente final la gestiona ${CHANNELS[s.ch].name}` : ''}</dd>` : ''}
       </dl></div>
     </div></td></tr>`;
   }
