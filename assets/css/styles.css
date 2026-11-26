@@ -704,3 +704,17 @@ p { text-wrap: pretty; }
 .state-optional { background: var(--chip-neutral); color: var(--ink-2); }
 .rail-optional { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 8px; }
 .rail-item.optional .rail-mark { color: var(--ink-3); border-style: dashed; }
+
+/* Entrega por canal */
+.ch-group { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.ch-group-head { display: flex; align-items: center; gap: 10px; font-size: var(--fs-md); font-weight: 600; margin-bottom: 12px; }
+.ch-group-head .ch-mark { width: 26px; height: 26px; }
+.ch-group-head .icon { color: var(--action); }
+.ch-group h4.subhead { font-size: var(--fs-base); }
+.scope-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: var(--r-full); background: var(--brand-soft); color: var(--action); font-size: var(--fs-xs); font-weight: 600; vertical-align: middle; }
+.other-apps { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.other-apps li { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.other-apps li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.other-apps li > div span:last-child { color: var(--ink-2); font-size: var(--fs-sm); }
+.mk-state-inline { font-size: var(--fs-xs); font-weight: 600; color: var(--action); }
+.mk-delivery { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; color: var(--ink-2) !important; }

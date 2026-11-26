@@ -238,6 +238,7 @@
         if (d.delivery) parts.push(S.coverage === 'comunas' ? `Despacho a ${d.zones.length} ${d.zones.length === 1 ? 'comuna' : 'comunas'}` : `Despacho hasta ${d.bands.length ? Math.max(...d.bands.map(b => +String(b.km).replace(',', '.') || 0)) : 0} km`);
         if (d.amipassDelivery) parts.push('Despacho con amiPASS');
         parts.push(`preparación ${d.prep} min`);
+        { const apps = MARKETS.filter(k => S.ch[k] !== 'off'); if (apps.length) parts.push(`+ ${apps.map(k => MK[k]).join(' y ')} con su repartidor`); }
         if (d.minOrder) parts.push(`mínimo ${money(d.minOrder)}`);
         return parts.join(' · ');
       }
@@ -469,7 +470,7 @@
     let coverage = '';
     if (d.delivery && S.coverage === 'comunas') {
       coverage = `
-        <h3 class="subhead">Comunas donde despachas <span class="pending-tag">Decisión pendiente: comunas o radio</span></h3>
+        <h4 class="subhead">Comunas donde despachas <span class="pending-tag">Decisión pendiente: comunas o radio</span></h4>
         <table class="zone-table">
           <thead><tr><th scope="col">Comuna</th><th scope="col" class="money-cell">Costo de envío</th><th scope="col" class="act-cell"><span class="sr-only">Quitar</span></th></tr></thead>
           <tbody>${d.zones.length ? d.zones.map((z, i) => `<tr>
@@ -487,7 +488,7 @@
         <p class="field-help mt-8">Pon $0 si el envío a esa comuna es gratis.</p>`;
     } else if (d.delivery) {
       coverage = `
-        <h3 class="subhead">Hasta dónde despachas <span class="pending-tag">Decisión pendiente: comunas o radio</span></h3>
+        <h4 class="subhead">Hasta dónde despachas <span class="pending-tag">Decisión pendiente: comunas o radio</span></h4>
         <p class="field-help lead">Se mide en línea recta desde tu local. El Cliente final marca su dirección en la app.</p>
         ${S.location === 'sin' ? `<div class="banner banner-warn" role="alert"><i data-lucide="map-pin-off" class="icon"></i><div><b>Para cobrar por distancia necesitamos la ubicación de tu local.</b><p>Márcala en <button class="link" data-action="outside" data-label="Mi local">Mi local</button> y vuelve aquí. Mientras tanto, puedes publicar solo con retiro en el local.</p><button class="btn btn-secondary btn-sm mt-8" data-action="pickup-only">Publicar solo con retiro</button></div></div>` : ''}
         <div class="stack">${d.bands.map((b, i) => `
@@ -500,7 +501,7 @@
     }
     if (d.amipassDelivery) {
       coverage = `
-        <h3 class="subhead">Despacho con amiPASS</h3>
+        <h4 class="subhead">Despacho con amiPASS</h4>
         <ul class="fact-list">
           <li><i data-lucide="truck" class="icon icon-sm"></i><span>Cuando aceptas un pedido, pedimos un repartidor que lo retira en tu local y lo lleva al Cliente final.</span></li>
           <li><i data-lucide="map" class="icon icon-sm"></i><span>No defines zonas ni costos: la cobertura y el costo del envío se calculan en cada compra según la distancia, y los paga el Cliente final.</span></li>
@@ -510,26 +511,43 @@
         <div class="placeholder-field mt-12"><b>Comisión:</b> por definir con Producto si mostramos aquí que la venta con despacho de amiPASS tiene otra comisión.</div>`;
     }
     const err = check('entrega', d);
+    const apps = MARKETS.filter(k => S.ch[k] !== 'off');
     return `
-      <h3 class="subhead mt-0">Cómo entregas los pedidos</h3>
-      <div class="check-list three">
-        <label class="check ${d.pickup ? 'is-on' : ''}"><input type="checkbox" data-action="toggle" data-k="pickup" ${d.pickup ? 'checked' : ''}><span><b>Retiro en el local</b><small>El Cliente final paga en la app y retira mostrando su código.</small></span></label>
-        <label class="check ${d.delivery ? 'is-on' : ''}"><input type="checkbox" data-action="toggle" data-k="delivery" ${d.delivery ? 'checked' : ''}><span><b>Despacho propio</b><small>Tú llevas el pedido a las zonas que definas.</small></span></label>
-        <label class="check ${d.amipassDelivery ? 'is-on' : ''}"><input type="checkbox" data-action="toggle" data-k="amipassDelivery" ${d.amipassDelivery ? 'checked' : ''}><span><b>Despacho con amiPASS</b><small>Un repartidor de amiPASS lo lleva por ti.</small></span></label>
-      </div>
-      <p class="field-help check-note">Puedes sumar el retiro a un solo tipo de despacho: propio o con amiPASS.</p>
-      ${coverage}
-      <h3 class="subhead">Tiempo de preparación</h3>
+      <h3 class="subhead mt-0">Tiempo de preparación${apps.length ? ' <span class="scope-tag">Común a todos tus canales</span>' : ''}</h3>
       <div class="chips" role="group" aria-label="Tiempo de preparación">${PREP_OPTIONS.map(m => `<button class="chip num" data-action="prep" data-m="${m}" aria-pressed="${d.prep === m}">${m} min</button>`).join('')}</div>
-      <p class="field-help mt-8">Es lo que ve el Cliente final al comprar. En cada pedido puedes ajustarlo al aceptarlo.</p>
-      <div class="row-2 mt-16">
-        <div class="field"><label class="field-label" for="fMin">Monto mínimo de compra <span class="optional">(opcional)</span></label>
-          <div class="input-money"><span>$</span><input id="fMin" class="input num" inputmode="numeric" data-action="field" data-k="minOrder" value="${esc(d.minOrder)}" placeholder="Sin mínimo"></div>
+      <p class="field-help mt-8">${apps.length ? `Es el mismo para la app amiPASS y para ${apps.map(k => MK[k]).join(' y ')}: lo ve el Cliente final al comprar y lo enviamos a cada app al aceptar.` : 'Es lo que ve el Cliente final al comprar.'} En cada pedido puedes ajustarlo al aceptarlo.</p>
+
+      <div class="ch-group">
+        <h3 class="ch-group-head"><span class="ch-mark mk-amipass" aria-hidden="true">A</span>Cómo entregas en la app amiPASS</h3>
+        <div class="check-list three">
+          <label class="check ${d.pickup ? 'is-on' : ''}"><input type="checkbox" data-action="toggle" data-k="pickup" ${d.pickup ? 'checked' : ''}><span><b>Retiro en el local</b><small>El Cliente final paga en la app y retira mostrando su código.</small></span></label>
+          <label class="check ${d.delivery ? 'is-on' : ''}"><input type="checkbox" data-action="toggle" data-k="delivery" ${d.delivery ? 'checked' : ''}><span><b>Despacho propio</b><small>Tú llevas el pedido a las zonas que definas.</small></span></label>
+          <label class="check ${d.amipassDelivery ? 'is-on' : ''}"><input type="checkbox" data-action="toggle" data-k="amipassDelivery" ${d.amipassDelivery ? 'checked' : ''}><span><b>Despacho con amiPASS</b><small>Un repartidor de amiPASS lo lleva por ti.</small></span></label>
         </div>
-        ${d.delivery ? '<div class="field"><span class="field-label">Envío gratis sobre un monto</span><div class="placeholder-field">Por definir con Producto: el diseño técnico lo incluye, pero también excluye las promociones de envío gratis.</div></div>' : ''}
+        <p class="field-help check-note">Puedes sumar el retiro a un solo tipo de despacho: propio o con amiPASS.</p>
+        ${coverage}
+        <div class="row-2 mt-16">
+          <div class="field"><label class="field-label" for="fMin">Monto mínimo de compra <span class="optional">(opcional)</span></label>
+            <div class="input-money"><span>$</span><input id="fMin" class="input num" inputmode="numeric" data-action="field" data-k="minOrder" value="${esc(d.minOrder)}" placeholder="Sin mínimo"></div>
+          </div>
+          ${d.delivery ? '<div class="field"><span class="field-label">Envío gratis sobre un monto</span><div class="placeholder-field">Por definir con Producto: el diseño técnico lo incluye, pero también excluye las promociones de envío gratis.</div></div>' : ''}
+        </div>
       </div>
+
+      ${apps.length ? `<div class="ch-group">
+        <h3 class="ch-group-head"><i data-lucide="layers" class="icon icon-sm"></i>Cómo se entrega en tus otras apps</h3>
+        <ul class="other-apps">${apps.map(k => `<li>
+          <span class="ch-mark mk-mark" aria-hidden="true">${MK_SHORT[k]}</span>
+          <div><b>${MK[k]}</b>${S.ch[k] === 'review' ? ' <span class="mk-state-inline">En revisión</span>' : ''}<span>${mkDeliveryText(k)}</span></div>
+          <button class="btn btn-ghost btn-sm" data-action="goto-sec" data-id="canales" aria-label="Gestionar ${MK[k]} en Más canales de venta">Gestionar</button>
+        </li>`).join('')}</ul>
+        <p class="field-help mt-8"><span class="pending-tag">Por definir con tech</span> Quién despacha en cada app. Suponemos el repartidor de la app, como es habitual. Retiro, despacho y monto mínimo de arriba son solo para la app amiPASS.</p>
+      </div>` : ''}
       ${err && !(S.location === 'sin' && (d.amipassDelivery || (d.delivery && S.coverage === 'radio'))) ? errLine(err) : ''}`;
   }
+
+  // Entrega de los pedidos de cada app (supuesto mientras tech lo define)
+  const mkDeliveryText = k => `Lo retira un repartidor de ${MK[k]}.`;
 
   function mkState(k) {
     const v = S.ch[k];
@@ -548,7 +566,7 @@
           : `${S.published ? `<button class="btn btn-secondary btn-sm" data-action="mk-pause" data-ch="${k}"><i data-lucide="circle-pause" class="icon icon-sm"></i>${st.cls === 'paused' ? 'Reabrir' : 'Pausar'}</button>` : ''}<button class="btn btn-ghost btn-sm" data-action="mk-drop" data-ch="${k}">Desconectar</button>`;
       return `<li class="mk-card mk-${st.cls}">
         <span class="ch-mark mk-mark" aria-hidden="true">${MK_SHORT[k]}</span>
-        <div class="mk-text"><b>${MK[k]}</b><span class="mk-state">${st.label}</span><small>${st.text}</small></div>
+        <div class="mk-text"><b>${MK[k]}</b><span class="mk-state">${st.label}</span><small>${st.text}</small>${S.ch[k] !== 'off' ? `<small class="mk-delivery"><i data-lucide="truck" class="icon icon-xs"></i>${mkDeliveryText(k)} <span class="pending-tag">Por definir</span> · <button class="link" data-action="goto-sec" data-id="entrega">Ver en Entrega</button></small>` : ''}</div>
         <div class="mk-actions">${actions}</div>
       </li>`;
     };
@@ -587,10 +605,11 @@
         <ul class="fact-list">
           <li><i data-lucide="shopping-basket" class="icon icon-sm"></i><span><b class="num">${d.products.size} productos online</b>, con sus opciones y fotos.</span></li>
           <li><i data-lucide="clock" class="icon icon-sm"></i><span>Tu horario de pedidos: ${esc(hoursSummary(d))}.</span></li>
+          <li><i data-lucide="timer" class="icon icon-sm"></i><span>Tu tiempo de preparación: <b class="num">${d.prep} min</b>, el mismo de Entrega.</span></li>
           <li><i data-lucide="circle-pause" class="icon icon-sm"></i><span>Las pausas: cuando pausas ${n}, deja de recibir pedidos.</span></li>
         </ul>
-        <p class="mt-12">${n} revisa tu menú antes de activarlo. Te avisamos cuando esté listo.</p>
-        <div class="placeholder-field mt-12"><b>Por definir con tech:</b> si puedes poner precios distintos en ${n}, quién despacha sus pedidos (repartidor de ${n} o tu despacho) y cuánto tarda su revisión.</div>
+        <p class="mt-12"><b>Entrega:</b> lo retira un repartidor de ${n}. ${n} revisa tu menú antes de activarlo y te avisamos cuando esté listo.</p>
+        <div class="placeholder-field mt-12"><b>Por definir con tech:</b> si puedes poner precios distintos en ${n}, si el repartidor es siempre de ${n} o puede ser tu despacho, y cuánto tarda su revisión.</div>
       </div>
       <div class="modal-foot"><button class="btn btn-secondary" data-action="mk-back"><i data-lucide="arrow-left" class="icon icon-sm"></i>Atrás</button><button class="btn btn-primary" data-action="mk-send"><i data-lucide="send" class="icon icon-sm"></i>Enviar a revisión</button></div>`, '[data-action="mk-send"]');
   }
@@ -799,7 +818,7 @@
           <div class="review-head"><h2 id="rvTitle">Esto es lo que vas a publicar en la app amiPASS</h2><p>Si algo no te convence, cámbialo antes de publicar.</p></div>
           ${rvBlock('datos', `<ul><li><b>${STORE.name}</b></li><li>${STORE.address}</li><li class="num">${STORE.phone}</li></ul>`)}
           ${rvBlock('horario', d.sameHours && !d.always ? `<b>Igual al horario de tu local</b><div>${hoursSummary(d).replace('Igual al local · ', '')}</div>` : hoursList)}
-          ${rvBlock('entrega', `<ul>${d.pickup ? '<li><b>Retiro en el local</b></li>' : ''}${delivery}<li>Preparación: <b>${d.prep} min</b></li><li>Monto mínimo: <b>${d.minOrder ? money(d.minOrder) : 'sin mínimo'}</b></li></ul>`)}
+          ${rvBlock('entrega', `<ul>${d.pickup ? '<li><b>Retiro en el local</b></li>' : ''}${delivery}<li>Preparación: <b>${d.prep} min</b>${MARKETS.some(k => S.ch[k] !== 'off') ? ', común a todos tus canales' : ''}</li><li>Monto mínimo: <b>${d.minOrder ? money(d.minOrder) : 'sin mínimo'}</b></li>${MARKETS.filter(k => S.ch[k] !== 'off').map(k => `<li>${MK[k]}: lo retira un repartidor de ${MK[k]} <span class="pending-tag">Por definir</span></li>`).join('')}</ul>`)}
           ${rvBlock('contacto', `<ul><li class="num"><b>${d.phone}</b></li><li><b>${d.email}</b></li></ul>`)}
           ${rvBlock('productos', `<div class="lead"><b class="num">${d.products.size} de ${PRODUCTS.length}</b> productos, al mismo precio que en tu local</div><ul>${picked}</ul>`)}
           ${MARKETS.some(k => S.ch[k] !== 'off') ? rvBlock('canales', `<ul>${MARKETS.filter(k => S.ch[k] !== 'off').map(k => `<li><b>${MK[k]}</b>: ${mkState(k).label.toLowerCase()}</li>`).join('')}</ul>`) : ''}
@@ -1107,6 +1126,11 @@
       }
       case 'edit': S.editing = S.editing === t.dataset.id ? null : t.dataset.id; S.draft = S.editing ? cloneData(S.data) : null; render(); break;
       case 'cancel-edit': S.editing = null; S.draft = null; render(); break;
+      case 'goto-sec': {
+        const id = t.dataset.id;
+        if (S.published) { S.editing = id; S.draft = cloneData(S.data); render(); scrollToSection(id); break; }
+        openSection(id); break;
+      }
       case 'back-review-keep': S.reviewEdit = false; S.draft = null; S.mobileSection = false; render(); window.scrollTo({ top: 0 }); break;
       case 'mk-connect': S.mk = { ch: t.dataset.ch, step: 1, account: null }; mkModal(); break;
       case 'mk-next': S.mk.step = 2; mkModal(); break;
