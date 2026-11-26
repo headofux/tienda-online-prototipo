@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Resumen de ventas · amiPOS</title>
+  <link rel="icon" href="assets/img/iso.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/ventas.css">
+</head>
+<body>
+  <a class="skip-link" href="#view">Saltar al contenido</a>
+  <div class="app">
+    <div class="sidebar-col"><aside class="sidebar" id="sidebar" aria-label="Menú principal">
+      <div class="sb-head">
+        <div class="sb-store">
+          <div class="sb-avatar"><img src="assets/img/iso.svg" alt=""></div>
+          <div>
+            <div class="sb-store-name">Sanguchería El Roble</div>
+            <div class="sb-store-addr">Av. Irarrázaval 2945, Ñuñoa</div>
+          </div>
+        </div>
+        <div class="sb-meta">
+          <div>Mi código de comercio: <b>1028901</b></div>
+          <div class="sb-plan" id="planPill">Suscripción: <b>Plan Pro</b></div>
+        </div>
+      </div>
+      <div class="sb-actions">
+        <button class="sb-btn switch" data-action="outside" data-label="Cambiar de local"><i data-lucide="repeat" class="icon icon-sm"></i>Cambiar de local</button>
+        <a class="sb-btn charge" href="pedidos.html?view=cobrar"><i data-lucide="zap" class="icon icon-sm"></i>Cobra fácil</a>
+      </div>
+      <nav class="sb-nav" id="nav"></nav>
+    </aside></div>
+    <div class="scrim" id="scrim" data-action="close-menu"></div>
+
+    <div class="main">
+      <header class="global-header" id="gh"></header>
+      <main class="content" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div class="modal-wrap" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="sr-only" id="announcer" aria-live="polite"></div>
+
+  <button class="dev-fab" id="devFab" data-action="toggle-dev" aria-expanded="false" aria-controls="devPanel"><i data-lucide="sliders-horizontal" class="icon icon-sm"></i><span>Escenarios</span></button>
+  <div class="dev-panel" id="devPanel" role="region" aria-label="Escenarios del prototipo"></div>
+
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="assets/js/shell.js"></script>
+  <script src="assets/js/ventas.js"></script>
+</body>
+</html>
